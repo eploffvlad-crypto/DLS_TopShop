@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Аккаунты</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, system-ui, sans-serif; }
+
+  body {
+    min-height: 100vh; padding: 12px; padding-bottom: 30px; color: #e8e6e3;
+    position: relative; overflow-x: hidden;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 108%, rgba(255,90,10,0.28), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 85% -10%, rgba(180,200,255,0.10), transparent 55%),
+      linear-gradient(165deg, #16161c 0%, #1e1b24 45%, #12141a 100%);
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0.5;
+    background:
+      radial-gradient(circle 3px at 12% 22%, rgba(255,255,255,0.05), transparent 100%),
+      radial-gradient(circle 2px at 78% 41%, rgba(255,255,255,0.05), transparent 100%),
+      radial-gradient(circle 4px at 41% 74%, rgba(255,255,255,0.04), transparent 100%),
+      radial-gradient(circle 2px at 63% 12%, rgba(255,255,255,0.05), transparent 100%);
+  }
+
+  .ember {
+    position: fixed; bottom: -14px; border-radius: 50%;
+    pointer-events: none; z-index: 0;
+    background: radial-gradient(circle, #ffb347 0%, #ff5e10 55%, rgba(255,60,0,0) 75%);
+    filter: blur(0.4px);
+    animation: ember-rise linear infinite, ember-flicker 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes ember-rise {
+    0%   { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
+    8%   { opacity: 0.9; }
+    60%  { opacity: 0.65; }
+    100% { transform: translateY(-105vh) translateX(var(--drift, 20px)) scale(0.25); opacity: 0; }
+  }
+  @keyframes ember-flicker { from { filter: brightness(1); } to { filter: brightness(1.6); } }
+
+  h1 {
+    font-size: 26px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase;
+    margin-bottom: 14px; position: relative; z-index: 1;
+    background: linear-gradient(180deg, #ffffff 0%, #cfd6e0 38%, #8e9bab 55%, #e9eef5 75%, #aab4c2 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.65));
+  }
+
+  .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; position: relative; z-index: 1; }
+  .lang-row { display: flex; gap: 8px; }
+  .lang-btn {
+    padding: 6px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    background: rgba(10,12,16,0.55); color: #cfd6e0;
+    border: 1px solid rgba(200,215,235,0.25);
+    backdrop-filter: blur(8px);
+  }
+  .lang-btn.active {
+    background: linear-gradient(180deg, #ff7a1a, #d43a05);
+    border-color: rgba(255,160,60,0.8); color: #fff;
+    box-shadow: 0 0 14px rgba(255,100,20,0.5), inset 0 1px 0 rgba(255,220,150,0.6);
+  }
+  #cur {
+    outline: none; color: #fff; font-size: 14px; font-weight: 700;
+    background: linear-gradient(180deg, #3a3f4a, #23262e);
+    border: 1px solid rgba(200,215,235,0.35); border-radius: 10px; padding: 7px 10px;
+    backdrop-filter: blur(8px);
+  }
+  #cur option { color: #1c1c1e; }
+
+  .panel {
+    background: rgba(16,18,24,0.55);
+    border: 1px solid rgba(190,205,225,0.22);
+    border-radius: 16px; padding: 12px; margin-bottom: 12px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    position: relative; z-index: 1;
+  }
+
+  .type-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .type-row label {
+    display: flex; align-items: center;
+    background: rgba(10,12,16,0.55); border: 1px solid rgba(200,215,235,0.25);
+    border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+    color: #d5dae2; cursor: pointer; backdrop-filter: blur(8px);
+  }
+  .type-row input { display: none; }
+  .type-row label:has(input:checked) {
+    background: linear-gradient(180deg, #ff7a1a, #c23303);
+    border-color: rgba(255,160,60,0.85); color: #fff;
+    box-shadow: 0 0 12px rgba(255,100,20,0.55), inset 0 1px 0 rgba(255,220,150,0.6);
+  }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filters select, .filters input {
+    flex: 1 1 90px; min-width: 90px; outline: none;
+    background: rgba(10,12,16,0.6); color: #e8e6e3;
+    border: 1px solid rgba(200,215,235,0.25); border-radius: 12px;
+    padding: 10px; font-size: 14px; backdrop-filter: blur(8px);
+  }
+  .filters select option { color: #1c1c1e; }
+  .filters input:focus, .filters select:focus { border-color: rgba(255,140,40,0.7); }
+  .filters input::placeholder { color: rgba(230,225,215,0.35); }
+  .whale-toggle {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(30,22,8,0.6); border: 1px solid rgba(255,190,60,0.45);
+    border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600;
+    color: #ffc94d; backdrop-filter: blur(8px);
+  }
+  .whale-toggle input { width: 16px; height: 16px; accent-color: #ff9500; }
+
+  .p-label { font-size: 13px; font-weight: 600; color: #d5dae2; margin-bottom: 6px; }
+  .power-filter input[type=range] { width: 100%; accent-color: #ff6a10; margin: 4px 0; background: transparent; }
+  .beast-filter input[type=range] { accent-color: #7fd0ff; }
+
+  #count { color: rgba(232,230,227,0.55); font-size: 13px; margin-bottom: 10px; position: relative; z-index: 1; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 12px; position: relative; z-index: 1; }
+
+  .card {
+    background: linear-gradient(165deg, rgba(28,30,38,0.62), rgba(14,15,20,0.55));
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    position: relative;
+    border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 7px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform 0.15s, box-shadow 0.2s;
+  }
+  .card::before {
+    content: ''; position: absolute; inset: 0; border-radius: 18px; padding: 1px;
+    background: linear-gradient(160deg, rgba(235,242,250,0.65), rgba(120,130,145,0.25) 40%, rgba(240,245,252,0.5) 70%, rgba(110,118,130,0.3));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    pointer-events: none;
+  }
+  .card:hover { box-shadow: 0 10px 30px rgba(0,0,0,0.55), 0 0 18px rgba(255,110,20,0.25); }
+  .card:active { transform: scale(0.97); }
+  .card img { width: 100%; border-radius: 12px; margin-bottom: 4px; }
+  .card .title { font-size: 15px; font-weight: 800; color: #f2f0ec; letter-spacing: 0.3px; }
+
+  .badge-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.3px;
+    padding: 4px 10px; border-radius: 20px; color: #fff;
+    background: linear-gradient(180deg, #4a505c, #2a2e36);
+    border: 1px solid rgba(210,220,235,0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
+  }
+  .badge.Пехота    { background: linear-gradient(180deg, #2e7dd1, #174a86); }
+  .badge.Райдеры   { background: linear-gradient(180deg, #e06010, #9c3403); }
+  .badge.Лучники   { background: linear-gradient(180deg, #1f9e77, #0d5c44); }
+  .badge.Осада     { background: linear-gradient(180deg, #8b52c2, #542c85); }
+  .badge.Гарнизон  { background: linear-gradient(180deg, #5a9c2e, #35611c); }
+  .whale-badge {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+    padding: 4px 10px; border-radius: 20px; color: #fff5d8;
+    background: linear-gradient(180deg, #ffb020, #e05e00);
+    border: 1px solid rgba(255,220,120,0.85);
+    box-shadow: 0 0 10px rgba(255,150,30,0.55), inset 0 1px 0 rgba(255,240,180,0.7);
+  }
+
+  .card .meta { font-size: 12px; color: rgba(226,222,215,0.68); line-height: 1.6; }
+  .card .meta b { color: #f5f3ef; font-weight: 600; }
+  .linked-yes { color: #58e08a; font-weight: 600; }
+  .linked-no  { color: #ff7b6b; font-weight: 600; }
+
+  .card .price { font-size: 18px; font-weight: 800; margin-top: auto; color: #f5f3ef; }
+  .card .price s { color: rgba(232,230,227,0.42); font-size: 13px; font-weight: 500; margin-right: 6px; }
+  .card:has(.price s) { border-color: rgba(255,190,60,0.6); }
+  .card.whale {
+    background: linear-gradient(165deg, rgba(60,34,8,0.66), rgba(26,14,6,0.6));
+  }
+  .card.whale::before {
+    background: linear-gradient(160deg, rgba(255,200,90,0.9), rgba(200,90,10,0.35) 45%, rgba(255,190,80,0.75) 75%, rgba(190,80,10,0.4));
+  }
+  .card.whale .title { color: #ffc94d; text-shadow: 0 0 10px rgba(255,150,40,0.5); }
+  .card.whale .price { color: #ffc94d; text-shadow: 0 0 12px rgba(255,160,40,0.55); }
+
+  .buy-btn {
+    background: linear-gradient(180deg, #ff7a1a, #d43a05); color: #fff; border: none;
+    border-radius: 12px; padding: 10px; font-size: 14px; font-weight: 800; letter-spacing: 0.4px;
+    border: 1px solid rgba(255,180,90,0.7);
+    box-shadow: 0 4px 16px rgba(255,80,20,0.5), inset 0 1px 0 rgba(255,225,160,0.65);
+  }
+  .video-btn {
+    background: linear-gradient(180deg, #3a404c, #22252d); color: #dfe6ef;
+    border: 1px solid rgba(200,215,235,0.4); border-radius: 12px;
+    padding: 9px; font-size: 14px; font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+
+  .empty { text-align: center; color: rgba(232,230,227,0.55); padding: 40px 0; }
+  #more {
+    display: block; width: 100%; margin-top: 16px; padding: 14px;
+    background: linear-gradient(180deg, #ff7a1a, #d43a05); color: #fff; border: none;
+    border-radius: 14px; font-size: 16px; font-weight: 800; letter-spacing: 0.4px;
+    border: 1px solid rgba(255,180,90,0.7);
+    box-shadow: 0 6px 24px rgba(255,80,20,0.45), inset 0 1px 0 rgba(255,225,160,0.6);
+  }
+</style>
+</head>
+<body>
+
+<div class="top-row">
+  <div class="lang-row">
+    <button id="lang-ru" class="lang-btn active">RU</button>
+    <button id="lang-en" class="lang-btn">EN</button>
+  </div>
+  <select id="cur">
+    <option value="RUB">₽ Рубли</option>
+    <option value="USD">$ Доллары</option>
+    <option value="EUR">€ Евро</option>
+    <option value="CNY">¥ Юани</option>
+    <option value="KRW">₩ Воны</option>
+  </select>
+</div>
+
+<h1 id="ttl">Аккаунты</h1>
+
+<div class="panel">
+  <div class="type-row" id="types">
+    <label><input type="checkbox" value="Пехота"><span>Пехота</span></label>
+    <label><input type="checkbox" value="Райдеры"><span>Райдеры</span></label>
+    <label><input type="checkbox" value="Лучники"><span>Лучники</span></label>
+    <label><input type="checkbox" value="Осада"><span>Осада</span></label>
+    <label><input type="checkbox" value="Гарнизон"><span>Гарнизон</span></label>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="filters">
+    <input id="search" type="text" placeholder="Поиск">
+    <input id="min" type="number" placeholder="от" inputmode="numeric">
+    <input id="max" type="number" placeholder="до" inputmode="numeric">
+    <select id="sort">
+      <option value="asc">Дешёвые</option>
+      <option value="desc">Дорогие</option>
+    </select>
+    <label class="whale-toggle">
+      <input type="checkbox" id="whale"> <span>👑 Только киты</span>
+    </label>
+  </div>
+</div>
+
+<div class="panel power-filter">
+  <div class="p-label" id="pLbl">Мощь героя: любая</div>
+  <input type="range" id="pmin" min="0" max="13000000" step="100000" value="0">
+  <input type="range" id="pmax" min="0" max="13000000" step="100000" value="13000000">
+</div>
+
+<div class="panel power-filter beast-filter">
+  <div class="p-label" id="bLbl">Мощь зверя: любая</div>
+  <input type="range" id="bmin" min="0" max="11500000" step="100000" value="0">
+  <input type="range" id="bmax" min="0" max="11500000" step="100000" value="11500000">
+</div>
+
+<div id="count"></div>
+<div class="grid" id="grid"></div>
+<button id="more" style="display:none">Показать ещё</button>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+
+  const SELLER_USERNAME = 'MrFreeman_DLS'; // твой ник без @
+  const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRrbc9zvJwnkholp2QVZBq8DbhvS1bf1yzN1DwvFGMR8Ap0t9RoHSuWPmsMRu4X5pczAiv54XbT4yFo/pub?output=tsv';  // ссылка ...pub?output=tsv
+  const PAGE = 40;
+  const MAX_HERO_POWER = 13000000;  // верх шкалы мощи героя
+  const MAX_BEAST_POWER = 11500000; // верх шкалы мощи зверя
+
+  const RATES = { RUB: 1, USD: 0.011, EUR: 0.012, CNY: 0.079, KRW: 15 };
+  const CUR_SYMBOL = { RUB: ' ₽', USD: ' $', EUR: ' €', CNY: ' ¥', KRW: ' ₩' };
+
+  const LOGO = 'logo.png';
+  const DECOR = ['deco1.png', 'deco2.png', 'deco3.png'];
+
+  const LANG = {
+    ru: {
+      title: 'Аккаунты', search: 'Поиск', min: 'от', max: 'до', to2: 'до',
+      sortAsc: 'Дешёвые', sortDesc: 'Дорогие',
+      count: 'Найдено: ', noResults: 'Ничего не найдено — измени фильтры',
+      power: 'Мощь:', vip: 'VIP:', hero: 'Герой:',
+      transport: 'Транспорт:', beast: 'Зверь:', linked: 'Привязка:',
+      powerAny: 'Мощь героя: любая', powerFrom: 'Мощь героя: от',
+      beastAny: 'Мощь зверя: любая', beastFrom: 'Мощь зверя: от',
+      video: 'Смотреть видео', buy: 'Купить', more: 'Показать ещё',
+      loadErr: 'Не удалось загрузить — закрой и открой приложение',
+    },
+    en: {
+      title: 'Accounts', search: 'Search', min: 'from', max: 'to', to2: 'to',
+      sortAsc: 'Cheapest', sortDesc: 'Priciest',
+      count: 'Found: ', noResults: 'No results — adjust filters',
+      power: 'Power:', vip: 'VIP:', hero: 'Hero:',
+      transport: 'Mount:', beast: 'Pet:', linked: 'Linked:',
+      powerAny: 'Hero power: any', powerFrom: 'Hero power: from',
+      beastAny: 'Pet power: any', beastFrom: 'Pet power: from',
+      video: 'Watch video', buy: 'Buy', more: 'Show more',
+      loadErr: 'Failed to load — close and reopen the app',
+    }
+  };
+  let currentLang = 'ru';
+  let currentCur = localStorage.getItem('cur') || 'RUB';
+
+  let ACCOUNTS = [];
+  let shown = PAGE;
+
+  const $ = id => document.getElementById(id);
+  const grid = $('grid'), searchEl = $('search'),
+        minEl = $('min'), maxEl = $('max'), sortEl = $('sort'),
+        curEl = $('cur'), moreEl = $('more'),
+        countEl = $('count'), whaleEl = $('whale'),
+        pminEl = $('pmin'), pmaxEl = $('pmax'), pLbl = $('pLbl'),
+        bminEl = $('bmin'), bmaxEl = $('bmax'), bLbl = $('bLbl');
+
+  function spawnEmbers() {
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('div');
+      e.className = 'ember';
+      const size = 3 + Math.random() * 6;
+      e.style.width = size + 'px';
+      e.style.height = size + 'px';
+      e.style.left = Math.random() * 100 + 'vw';
+      e.style.setProperty('--drift', (Math.random() * 80 - 40) + 'px');
+      e.style.animationDuration = (7 + Math.random() * 9) + 's, 0.9s';
+      e.style.animationDelay = (Math.random() * 10) + 's, 0s';
+      document.body.appendChild(e);
+    }
+  }
+  spawnEmbers();
+
+  function parsePower(s) {
+    if (!s) return null;
+    const t = String(s).toLowerCase().replace(/\s/g, '').replace(',', '.');
+    const m = t.match(/[\d.]+/);
+    if (!m) return null;
+    let v = parseFloat(m[0]);
+    if (isNaN(v)) return null;
+    if (t.includes('млн') || t.includes('m')) v *= 1e6;
+    else if (t.includes('к') || t.includes('k')) v *= 1e3;
+    return v;
+  }
+  function fmtPower(n) {
+    if (n >= 1e6) return (Math.round(n / 1e5) / 10).toLocaleString('ru-RU') + ' млн';
+    return Math.round(n).toLocaleString('ru-RU');
+  }
+  function rangeLabel(labelEl, mn, mx, maxVal, l, anyKey, fromKey) {
+    if (mn === 0 && mx === maxVal)    labelEl.textContent = l[anyKey];
+    else if (mn === 0)                labelEl.textContent = l.power + ' ' + l.max + ' ' + fmtPower(mx);
+    else if (mx === maxVal)           labelEl.textContent = l[fromKey] + ' ' + fmtPower(mn);
+    else labelEl.textContent = l[fromKey] + ' ' + fmtPower(mn) + ' ' + l.to2 + ' ' + fmtPower(mx);
+  }
+  function powerLabel() {
+    rangeLabel(pLbl, +pminEl.value, +pmaxEl.value, MAX_HERO_POWER, LANG[currentLang], 'powerAny', 'powerFrom');
+  }
+  function beastLabel() {
+    rangeLabel(bLbl, +bminEl.value, +bmaxEl.value, MAX_BEAST_POWER, LANG[currentLang], 'beastAny', 'beastFrom');
+  }
+
+  function fmt(rubPrice) {
+    const val = rubPrice * RATES[currentCur];
+    let shown;
+    if (currentCur === 'KRW')      shown = Math.round(val / 100) * 100;
+    else if (currentCur === 'RUB') shown = Math.round(val);
+    else if (val >= 1000)          shown = Math.round(val);
+    else                           shown = Math.round(val * 10) / 10;
+    return shown.toLocaleString('ru-RU') + CUR_SYMBOL[currentCur];
+  }
+
+  async function loadAccounts() {
+    try {
+      const res = await fetch(SHEET_URL + '&t=' + Date.now());
+      const rows = (await res.text()).trim().split('\n').slice(1);
+      ACCOUNTS = rows.map(row => {
+        const [title, type, power, vip, hero, transport, beast, linked,
+               price, oldPrice, status, desc, photo, post, whale] = row.split('\t');
+        const s = (status || '').trim().toLowerCase();
+        return {
+          title: (title || '').trim(),
+          types: (type || '').split(',').map(t => t.trim()).filter(Boolean),
+          power: (power || '').trim(),
+          hero: (hero || '').trim(),
+          heroNum: parsePower((hero || '').trim()),
+          beast: (beast || '').trim(),
+          beastNum: parsePower((beast || '').trim()),
+          vip: (vip || '').trim(),
+          transport: (transport || '').trim(),
+          linked: (linked || '').trim(),
+          price: parseInt(price) || 0,   oldPrice: parseInt(oldPrice) || 0,
+          desc: (desc || '').trim(),     photo: (photo || '').trim(),
+          post: (post || '').trim(),
+          whale: (whale || '').trim().toLowerCase() === 'да',
+          hidden: s.includes('продан') || s.includes('бронь'),
+        };
+      }).filter(a => a.title && a.price > 0 && !a.hidden);
+    } catch (e) {
+      countEl.textContent = LANG[currentLang].loadErr;
+    }
+    render();
+  }
+
+  function filtered() {
+    const q = searchEl.value.trim().toLowerCase();
+    const selTypes = [...document.querySelectorAll('#types input:checked')].map(i => i.value);
+    const minRub = minEl.value ? (+minEl.value) / RATES[currentCur] : null;
+    const maxRub = maxEl.value ? (+maxEl.value) / RATES[currentCur] : null;
+    const pMin = +pminEl.value, pMax = +pmaxEl.value;
+    const powerOn = pMin > 0 || pMax < MAX_HERO_POWER;
+    const bMin = +bminEl.value, bMax = +bmaxEl.value;
+    const beastOn = bMin > 0 || bMax < MAX_BEAST_POWER;
+    let list = ACCOUNTS.filter(a =>
+      (!selTypes.length || selTypes.some(t => a.types.includes(t))) &&
+      (!whaleEl.checked || a.whale) &&
+      (minRub === null || a.price >= minRub) &&
+      (maxRub === null || a.price <= maxRub) &&
+      (!powerOn || (a.heroNum !== null && a.heroNum >= pMin && a.heroNum <= pMax)) &&
+      (!beastOn || (a.beastNum !== null && a.beastNum >= bMin && a.beastNum <= bMax)) &&
+      (!q || (a.title + ' ' + a.types.join(' ') + ' ' + a.hero + ' ' + a.beast).toLowerCase().includes(q))
+    );
+    list.sort((a, b) => sortEl.value === 'asc' ? a.price - b.price : b.price - a.price);
+    list.sort((a, b) => b.whale - a.whale);
+    return list;
+  }
+
+  function render() {
+    const l = LANG[currentLang];
+    const list = filtered();
+    const chunk = list.slice(0, shown);
+
+    countEl.textContent = l.count + list.length;
+    grid.innerHTML = chunk.length ? '' : `<div class="empty">${l.noResults}</div>`;
+
+    chunk.forEach(a => {
+      const meta = [
+        a.power     ? `${l.power} <b>${a.power}</b>` : '',
+        a.vip       ? `${l.vip} <b>${a.vip}</b>` : '',
+        a.hero      ? `${l.hero} <b>${a.hero}</b>` : '',
+        a.transport ? `${l.transport} <b>${a.transport}</b>` : '',
+        a.beast     ? `${l.beast} <b>${a.beast}</b>` : '',
+        a.linked    ? `${l.linked} <span class="${/не/i.test(a.linked) ? 'linked-no' : 'linked-yes'}">${a.linked}</span>` : '',
+      ].filter(Boolean).join('<br>');
+
+      const priceHtml = a.oldPrice
+        ? `<s>${fmt(a.oldPrice)}</s>${fmt(a.price)}`
+        : fmt(a.price);
+
+      const badges = [
+        a.whale ? `<span class="whale-badge">👑 КИТ</span>` : '',
+        ...a.types.map(t => `<span class="badge ${t}">${t}</span>`),
+      ].filter(Boolean).join('');
+
+      const card = document.createElement('div');
+      card.className = 'card' + (a.whale ? ' whale' : '');
+      card.innerHTML = `
+        ${a.photo ? `<img src="${a.photo}">` : ''}
+        ${badges ? `<div class="badge-row">${badges}</div>` : ''}
+        <div class="title">${a.title}</div>
+        ${a.desc ? `<div class="meta">${a.desc}</div>` : ''}
+        ${meta ? `<div class="meta">${meta}</div>` : ''}
+        <div class="price">${priceHtml}</div>
+        ${a.post ? `<button class="video-btn" data-post="${a.post}">${l.video}</button>` : ''}
+        <button class="buy-btn">${l.buy}</button>`;
+
+      card.querySelector('.buy-btn').onclick = () => {
+        const msg = a.whale
+          ? `Здравствуйте! Интересует ${a.title} (кит-аккаунт) — можно обсудить цену?`
+          : `Здравствуйте! Интересует ${a.title}`;
+        tg.openTelegramLink(`https://t.me/${SELLER_USERNAME}?text=${encodeURIComponent(msg)}`);
+      };
+      const v = card.querySelector('.video-btn');
+      if (v) v.onclick = () => tg.openTelegramLink(v.dataset.post);
+      grid.appendChild(card);
+    });
+
+    moreEl.style.display = list.length > shown ? 'block' : 'none';
+    moreEl.textContent = l.more;
+  }
+
+  function setLang(lang) {
+    currentLang = lang;
+    const l = LANG[lang];
+    $('ttl').textContent = l.title;
+    searchEl.placeholder = l.search;
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.id === 'lang-' + lang));
+    powerLabel();
+    beastLabel();
+    render();
+  }
+  $('lang-ru').onclick = () => setLang('ru');
+  $('lang-en').onclick = () => setLang('en');
+
+  function setCur(code) {
+    const old = currentCur;
+    currentCur = code;
+    localStorage.setItem('cur', code);
+    if (minEl.value) minEl.value = Math.round((+minEl.value) * RATES[code] / RATES[old]);
+    if (maxEl.value) maxEl.value = Math.round((+maxEl.value) * RATES[code] / RATES[old]);
+    render();
+  }
+  curEl.value = currentCur;
+  curEl.onchange = () => setCur(curEl.value);
+
+  moreEl.onclick = () => { shown += PAGE; render(); };
+  document.querySelectorAll('#types input').forEach(el =>
+    el.addEventListener('change', () => { shown = PAGE; render(); })
+  );
+  [whaleEl, minEl, maxEl, sortEl, searchEl].forEach(el =>
+    el.addEventListener('input', () => { shown = PAGE; render(); })
+  );
+  [pminEl, pmaxEl].forEach(el =>
+    el.addEventListener('input', () => { powerLabel(); shown = PAGE; render(); })
+  );
+  [bminEl, bmaxEl].forEach(el =>
+    el.addEventListener('input', () => { beastLabel(); shown = PAGE; render(); })
+  );
+  powerLabel();
+  beastLabel();
+
+  // ===== Логотип и декор-картинки =====
+  const LOGO_SPOTS = [
+    'top:-12px; left:-18px; width:150px;',
+    'bottom:90px; right:-16px; width:130px;',
+    'top:45%; left:-28px; width:115px;',
+    'top:22%; right:-20px; width:120px;',
+    'bottom:-14px; left:15%; width:140px;',
+  ];
+  const DECOR_SPOTS = LOGO_SPOTS;
+
+  const logoImg = document.getElementById('logo');
+  if (logoImg && LOGO) logoImg.src = LOGO;
+  if (logoImg && !LOGO) logoImg.style.display = 'none';
+
+  DECOR.forEach((src, i) => {
+    if (!src) return;
+    const img = document.createElement('img');
+    img.src = src;
+    img.className = 'decor';
+    img.style.cssText = DECOR_SPOTS[i % DECOR_SPOTS.length];
+    document.body.appendChild(img);
+  });
+
+  loadAccounts();
+</script>
+
+</body>
+</html>
